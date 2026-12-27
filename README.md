@@ -6,7 +6,7 @@
 
 Thirteen matrix jobs turn red. Before digging through thirteen logs, check where those jobs stopped and whether the same steps failed on the baseline.
 
-[Open the packaging example](https://aerocrafter.github.io/Checkrift/#packaging). All 13 failures first appear at `Create tarball` on both runs. Select `Run tests` to see **14 passes, 3 jobs without that step, and zero failed test steps**. You now have a place to start reading logs.
+[Open the packaging example](https://aerocrafter.github.io/Checkrift/#packaging). All 13 failures first appear at `Create tarball` on both runs. Select `Run tests` to see **14 passes, 3 jobs without that step, and zero failed test steps**. Click **Absent 3** to find the three jobs, then **Create tarball** to inspect the failing builds.
 
 [![Checkrift compares two workflow runs, highlights a new failure and shows which jobs ran tests](media/checkrift.png)](https://aerocrafter.github.io/Checkrift/)
 
@@ -75,11 +75,11 @@ Use `--json` for structured output or `--markdown` for a shareable report. The d
 | Unverified or ambiguous | Evidence is missing, names repeat, or the reported runner labels changed. |
 | Added or removed | The exact job name appears on only one side. A newly added failing job has its own category. |
 
-- The engine pairs **exact, case-sensitive job names**. It checks repository and workflow IDs when available. Inputs with conflicting run attempts or incomplete REST page counts are rejected.
+- The engine pairs **exact, case-sensitive job names**. It checks repository and workflow IDs when available. Inputs with conflicting run attempts or incomplete REST page counts are rejected. Two exports of the same identified attempt show unverified changes.
 - Failure groups use the first recorded failing step in export order. Matching names cannot establish a shared root cause. Check logs before drawing that conclusion.
 - The step audit counts jobs, not individual test cases. It distinguishes a skipped step, an absent name and a name present more than once. A green step alone cannot establish test coverage.
 - An export containing only `jobs` works with less identity information. Use the fields above for stronger checks. Each input supports up to 32 MiB, 10,000 jobs and 100,000 steps. Reports use GitHub.com links when available.
-- Markdown covers the full run and omits routine passes from the evidence list. JSON also includes the normalized input data and should be treated as sensitive.
+- Markdown covers the full run and omits routine passes from the evidence list. The step summary names up to eight jobs per non-passing outcome. With `--json --step "Run tests"`, look up `step.indices.missing` in the zero-based `rows` array to see every job missing the step. JSON includes the normalized inputs and should be treated as sensitive.
 
 ## Development
 

@@ -36,3 +36,10 @@ test('the browser uses local assets and disallows application network requests',
     assert.ok(source(f).length);
   }
 });
+
+test('the demo has canonical share metadata and a self-contained tab icon', () => {
+  const doc = source('index.html');
+  assert.match(doc, /<meta property="og:url" content="https:\/\/aerocrafter.github.io\/Checkrift\/">/);
+  assert.match(doc, /<meta property="og:image" content="https:\/\/raw.githubusercontent.com\/AeroCrafter\/Checkrift\/main\/media\/checkrift.png">/);
+  assert.match(doc, /<link rel="icon" href="data:image\/svg\+xml,/);
+});

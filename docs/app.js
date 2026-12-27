@@ -113,7 +113,9 @@ function render() {
       : t('No failures reported.', '未报告失败。');
   }
   $('headline').textContent = title;
-  const lead = before
+  const lead = report.sameRun
+    ? t('Same attempt. Changes cannot be verified.','同一次运行，无法判断任务变化。')
+    : before
     ? [t(counts.repeated+' repeated',counts.repeated+' 个重复'),t(counts.changed+' changed',counts.changed+' 个失败步骤变化'),
        t(counts.recovered+' recovered',counts.recovered+' 个恢复')].join('  ·  ')
     : t('Single run. Add a baseline to identify changes.', '当前仅查看一次运行。加入基准即可对比。');
@@ -151,20 +153,21 @@ function render() {
   renderTable();
 }
 
+function showGroup(group) {
+  focusGroup = group;
+  filter = group && !group.category ? 'failed' : 'all';
+  $('search').value = '';
+  page = 80;
+  renderTable();
+  if (window.innerWidth <= 830 && group) $('tableTitle').scrollIntoView({block:'start'});
+}
+
 function renderGroups() {
   const target = $('groups');
   target.replaceChildren();
   if (!report.groups.length) target.append(el('p','fine', t('No failed jobs.','没有失败任务。')));
   for (const g of report.groups) {
-    const item = button('group','', () => {
-      focusGroup = focusGroup === g ? undefined : g;
-      filter = focusGroup ? 'failed' : 'all';
-      $('search').value = '';
-      page = 80;
-      renderGroups();
-      renderTable();
-      if (window.innerWidth <= 830) $('tableTitle').scrollIntoView({block:'start'});
-    });
+    const item = button('group','', () => showGroup(focusGroup === g ? undefined : g));
     item.append(el('span','',g.step ?? t('No step recorded','无步骤信息')),el('b','',String(g.indices.length)));
     item.setAttribute('aria-pressed',String(g === focusGroup));
     target.append(item);
@@ -178,7 +181,7 @@ function renderAudit() {
     target.append(el('p','fine',t('No step data in this export.','文件中没有步骤信息。')));
     return;
   }
-  const tally = engine.audit(report,name);
+  const buckets = engine.auditRows(report,name);
   const grid = el('div','tiles');
   const summary = el('div','breakdown');
   for (const j of report.after.jobs.slice(0,120)) {
@@ -187,15 +190,20 @@ function renderAudit() {
     cell.title = j.name+' · '+label(state);
     grid.append(cell);
   }
-  for (const [k,v] of Object.entries(tally)) {
-    if (!v) continue;
-    const line = el('div','line');
-    line.append(el('span','status '+tone(k),label(k)),el('b','',String(v)));
+  for (const [k,indices] of Object.entries(buckets)) {
+    if (!indices.length) continue;
+    const line = button('line','', () => {
+      showGroup(focusGroup?.category === k ? undefined : { step:name, category:k, indices });
+    });
+    line.dataset.result = k;
+    line.setAttribute('aria-controls', 'rows');
+    line.setAttribute('aria-pressed', String(focusGroup?.category === k));
+    line.append(el('span','status '+tone(k),label(k)),el('b','',String(indices.length)));
     summary.append(line);
   }
   target.append(grid,summary);
   if (report.after.jobs.length > 120) target.append(el('small','fine',t('Showing first 120 tiles. Counts include all jobs.','方格只显示前 120 项，计数包含全部。')));
-  if (tally.missing) target.append(el('p','fine',t('Absent means the export has no step by this name.', '缺少步骤表示导出中没有同名步骤。')));
+  if (buckets.missing.length) target.append(el('p','fine',t('Absent means the export has no step by this name.', '缺少步骤表示导出中没有同名步骤。')));
 }
 
 function matches(row, name) {
@@ -239,6 +247,12 @@ function details(row) {
 }
 
 function renderTable() {
+  $('groups').querySelectorAll('button').forEach((b,i) => {
+    b.setAttribute('aria-pressed', String(focusGroup === report.groups[i]));
+  });
+  $('stats').querySelectorAll('[data-result]').forEach(b => {
+    b.setAttribute('aria-pressed', String(focusGroup?.category === b.dataset.result));
+  });
   const q = $('search').value.trim().toLowerCase();
   const indices = focusGroup && new Set(focusGroup.indices);
   const hits = report.rows.filter((row,i) => {
@@ -254,7 +268,6 @@ function renderTable() {
       focusGroup = undefined;
       filter = name;
       page = 80;
-      renderGroups();
       renderTable();
     });
     item.setAttribute('aria-pressed',String(name === filter));
@@ -262,11 +275,12 @@ function renderTable() {
   }
   const tag = $('activeFilter');
   tag.hidden = !focusGroup;
-  if (focusGroup) tag.replaceChildren(button('tag', (focusGroup.step || t('No step','无步骤'))+' ×', () => {
-    focusGroup = undefined;
-    renderGroups();
-    renderTable();
-  }));
+  if (focusGroup) {
+    const title = focusGroup.category
+      ? focusGroup.step+' · '+label(focusGroup.category)
+      : focusGroup.step || t('No step','无步骤');
+    tag.replaceChildren(button('tag', title+' ×', () => showGroup(undefined)));
+  }
   const rows = $('rows');
   rows.replaceChildren();
   if (!hits.length) rows.append(el('p','empty',t('No jobs match these filters.','没有符合条件的任务。')));
@@ -425,7 +439,10 @@ $('samples').onchange = () => load($('samples').value === 'mixed' ? mixed : pack
 $('reset').onclick = $('samples').onchange;
 $('search').oninput = () => { page = 80; renderTable(); };
 $('more').onclick = () => { page += 80; renderTable(); };
-$('step').onchange = renderAudit;
+$('step').onchange = () => {
+  if (focusGroup?.category) showGroup(undefined);
+  renderAudit();
+};
 $('load').onclick = () => openRuns(false);
 $('close').onclick = () => $('panel').close();
 $('export').onclick = exportReport;

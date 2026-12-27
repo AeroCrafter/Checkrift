@@ -7,6 +7,13 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
   <title>Checkrift — Compare GitHub Actions runs</title>
   <meta name="description" content="Tell new failures from repeated ones across GitHub Actions runs. Inspect every step and export a Markdown comparison, locally.">
+  <meta property="og:title" content="Checkrift · Which GitHub Actions failures are new?">
+  <meta property="og:description" content="Compare two runs, find the jobs that skipped a step, and copy the evidence into a PR. Works offline.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://aerocrafter.github.io/Checkrift/">
+  <meta property="og:image" content="https://raw.githubusercontent.com/AeroCrafter/Checkrift/main/media/checkrift.png">
+  <meta property="og:image:alt" content="Job-by-job results with four failures, one new, and a breakdown of the Run tests step.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 38 38'%3E%3Crect x='1' y='1' width='36' height='36' rx='11' fill='%232549c0'/%3E%3Cpath d='M9 11h8m-8 8h7M9 27h8m5-16h7m-7 16h7' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round'/%3E%3Cpath d='m21 18 3 3 6-7' fill='none' stroke='%2396f2ce' stroke-linecap='round' stroke-width='3.4'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -15,6 +22,7 @@
       <svg viewBox="0 0 38 38" width="35" height="35" aria-hidden="true"><rect x="1" y="1" width="36" height="36" rx="11" fill="#2549c0"/><path d="M9 11h8m-8 8h7M9 27h8m5-16h7m-7 16h7" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><path d="m21 18 3 3 6-7" fill="none" stroke="#96f2ce" stroke-linecap="round" stroke-width="3.4"/></svg>
       Checkrift
     </a>
+    <span class="context" data-en="GitHub Actions run comparison" data-zh="GitHub Actions 运行对比"></span>
     <nav>
       <button type="button" id="guides" data-en="How to export" data-zh="如何导出">How to export</button>
       <a href="https://github.com/AeroCrafter/Checkrift" target="_blank" rel="noreferrer">GitHub ↗</a>
@@ -67,7 +75,7 @@
         </section>
         <section class="audit">
           <h2 data-en="Did the tests run?" data-zh="测试跑了吗？">Did the tests run?</h2>
-          <label class="small" for="step" data-en="Check one step across current jobs" data-zh="核对当前所有任务中的同一步骤"></label>
+          <label class="small" for="step" data-en="Pick a step. Select a result to see its jobs." data-zh="选择步骤，点击下方结果查看对应任务。"></label>
           <select id="step"></select>
           <div id="stats" aria-live="polite"></div>
         </section>

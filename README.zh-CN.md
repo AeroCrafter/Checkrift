@@ -4,9 +4,9 @@
 
 [中文演示](https://aerocrafter.github.io/Checkrift/#zh) · [下载离线单文件](https://github.com/AeroCrafter/Checkrift/releases/latest/download/checkrift.html) · [English](README.md)
 
-打开[打包失败示例](https://aerocrafter.github.io/Checkrift/#packaging-zh)。构建矩阵里有 13 个任务标红。点开「首次失败的步骤」，可以看到两次运行的这 13 个任务都在 `Create tarball` 失败。右侧选中 `Run tests`，能看到 **14 个通过、3 个任务缺少这一步、0 个失败**。接下来可以先查打包日志。
+打开[打包失败示例](https://aerocrafter.github.io/Checkrift/#packaging-zh)。构建矩阵里有 13 个任务标红。查看 `Run tests`，能看到 **14 个通过、3 个任务缺少这一步、0 个失败**。点「缺少步骤」就能找出这 3 个任务。再点 `Create tarball`，就能看到两次运行都在打包时失败的 13 个任务。
 
-[![Checkrift 的任务对比、失败步骤与测试统计](media/checkrift.png)](https://aerocrafter.github.io/Checkrift/#zh)
+[![Checkrift 筛选出缺少测试步骤的三个任务](media/checkrift-zh.png)](https://aerocrafter.github.io/Checkrift/#packaging-zh)
 
 ## 导入自己的工作流
 
@@ -66,7 +66,8 @@ gh api --paginate --slurp repos/OWNER/REPO/actions/runs/CURRENT_ID/jobs > curren
 | 待核对或重名 | 缺少足够证据、出现重名，或两次提供的运行器标签不同。 |
 | 新增或移除 | 任务名只出现在一侧。新增且失败的任务单独标记。 |
 
-- 任务名须完全相同，区分大小写。仓库和工作流标识可用时会核对。不同运行或重试次数混在同一份输入中，或 REST 分页总数不符时会报错。
+- 任务名须完全相同，区分大小写。仓库和工作流标识可用时会核对。不同运行或重试次数混在同一份输入中，或 REST 分页总数不符时会报错。识别出两份文件来自同一次运行且尝试编号相同时，会标记为待核对。
+- Markdown 的步骤统计会为通过以外的每种结果列出最多 8 个任务名。使用 `--json --step "Run tests"` 时，`step.indices.missing` 给出所有缺少该步骤的任务在 `rows` 中的位置，从 0 开始计数。
 - 按导出顺序中的第一个失败步骤分组。步骤同名无法证明根因相同，归因仍需查看日志。
 - 步骤统计按任务计数，区分明确跳过、找不到同名步骤及同名步骤出现多次。步骤通过无法证明具体测试用例的覆盖情况。
 - 仅包含 `jobs` 的导出文件也能使用，可核对的身份信息较少。每份输入上限为 32 MiB、10,000 个任务、100,000 个步骤。可用时附上 GitHub.com 链接。
