@@ -1,0 +1,131 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { compare, parseRun, audit, markdown } = require('../docs/checkrift.js');
+
+const step = (name, conclusion = 'success') => ({ name, status: 'completed', conclusion });
+const job = (name, conclusion = 'success', ...steps) => ({ name, conclusion, status: 'completed', steps });
+const run = (...jobs) => ({ jobs });
+const fail = (name, at = 'Publish') => job(name, 'failure', step('Test'), step(at, 'failure'));
+const one = (a, b) => compare(run(a), run(b)).rows[0];
+
+test('aligns exact job names across changes in ordering and IDs', () => {
+  const a = { ...job('Linux'), databaseId: 93 };
+  const b = { ...fail('Linux'), databaseId: 250 };
+  const r = compare(run(job('Mac'), a), run(b, job('Mac')));
+  assert.deepEqual(r.rows.map(x => x.change), ['new', 'passed']);
+  assert.equal(r.rows[0].before.id, '93');
+  assert.equal(r.rows[0].after.id, '250');
+});
+
+test('same failing step, different failing step and recovery are distinct', () => {
+  assert.equal(one(fail('a'), fail('a')).change, 'repeated');
+  assert.equal(one(fail('a'), fail('a', 'Lint')).change, 'changed');
+  assert.equal(one(fail('a'), job('a')).change, 'recovered');
+});
+
+test('missing step evidence never makes two failures a match', () => {
+  assert.equal(one(job('a', 'failure'), job('a', 'failure')).change, 'unverified');
+  assert.equal(one(fail('a'), job('a', 'timed_out')).change, 'unverified');
+  assert.equal(one(job('a', 'skipped'), fail('a')).change, 'unverified');
+});
+
+test('matrix failures are grouped and the operator can audit the test step', () => {
+  const names = ['linux', 'macos', 'windows'];
+  const r = compare(run(...names.map(x => fail(x))), run(...names.map(x => fail(x))));
+  assert.equal(r.groups.length, 1);
+  assert.deepEqual(r.groups[0], { step: 'Publish', indices: [0, 1, 2] });
+  assert.equal(r.counts.repeated, 3);
+  assert.equal(r.failed, 3);
+  assert.equal(audit(r, 'Test').success, 3);
+  assert.equal(audit(r, 'Publish').failure, 3);
+  assert.match(markdown(r), /Publish/);
+  assert.doesNotMatch(markdown(r), /same (root cause|error)/i);
+});
+
+test('a missing step is not evidence that a test was skipped', () => {
+  const r = compare(null, run(
+    job('a', 'failure', step('Tests', 'skipped')), job('b'),
+    job('c', 'success', step('Tests'), step('Tests')), job('d', 'success', step('Tests'))
+  ));
+  const a = audit(r, 'Tests');
+  assert.equal(a.missing, 1);
+  assert.equal(a.skipped, 1);
+  assert.equal(a.ambiguous, 1);
+  assert.equal(a.success, 1);
+  assert.equal(r.counts.new, 0);
+});
+
+test('skipped, cancelled and in-progress jobs do not masquerade as recoveries', () => {
+  for (const state of ['cancelled', 'skipped', 'action_required', 'neutral', 'stale']) {
+    assert.equal(one(fail('mac'), job('mac', state)).change, 'incomplete');
+  }
+  assert.equal(one(fail('mac'), { name: 'mac', status: 'queued', conclusion: null }).change, 'pending');
+});
+
+test('added jobs and removed matrix lanes stay visible', () => {
+  const r = compare(run(job('a')), run(job('A'), fail('b')));
+  assert.deepEqual(r.rows.map(v => v.change), ['added', 'added-failure', 'removed']);
+  assert.equal(r.failed, 1);
+});
+
+test('preserves duplicate job names without making arbitrary pairs', () => {
+  const r = compare(run(fail('test'), job('test')), run(fail('test'), job('test')));
+  assert.equal(r.counts.ambiguous, 2);
+  assert.equal(r.rows.filter(x => x.after).length, 2);
+  assert.equal(r.rows[0].before, null);
+  assert.equal(r.failed, 1);
+  assert.match(markdown(r), /ambiguous/i);
+});
+
+test('duplicate failing step names are not a strong match', () => {
+  const row = job('j', 'failure', step('Build'), step('Build', 'failure'));
+  assert.equal(one(row, row).change, 'unverified');
+});
+
+test('a changed runner label is a warning even for the same job', () => {
+  const row = one({ ...fail('mac'), labels: ['macos-14'] }, { ...fail('mac'), labels: ['macos-15'] });
+  assert.equal(row.runnerChanged, true);
+  assert.equal(row.change, 'unverified');
+  assert.equal(one({ ...fail('mac'), labels: ['arm64', 'self-hosted'] },
+                   { ...fail('mac'), labels: ['self-hosted', 'arm64'] }).change, 'repeated');
+});
+
+test('rejects partial lists, invalid payloads, and mixtures of different runs', () => {
+  assert.throws(() => parseRun({ total_count: 2, jobs: [job('a')] }), /page|incomplete/i);
+  assert.throws(() => parseRun({ jobs: 'missing' }), /jobs/i);
+  assert.throws(() => parseRun({ jobs: [{ status: 'completed' }] }), /name/i);
+  assert.throws(() => parseRun({ jobs: [job('x'), { ...job('y'), steps: 'hello' }] }), /steps/i);
+  assert.throws(() => parseRun(run({ ...job('a'), run_id: 7 }, { ...job('b'), run_id: 8 })), /run/i);
+});
+
+test('flatten paginated REST results without losing structure or unsafe links', () => {
+  const good = 'https://github.com/org/repo/actions/runs/7/job/8';
+  const r = parseRun([{ total_count: 2, jobs: [{ ...job('a'), id: 8, html_url: good, run_id: 7 }] },
+    { total_count: 2, jobs: [{ ...job('b'), id: 9, run_id: 7, html_url: 'javascript:alert(1)' }] }]);
+  assert.equal(r.jobs[0].url, good);
+  assert.equal(r.jobs[1].url, null);
+  assert.equal(r.jobs.length, 2);
+  assert.equal(r.repo, 'org/repo');
+});
+
+test('declines mismatched workflow identity when metadata exists', () => {
+  assert.throws(() => compare({ ...run(job('a')), workflowDatabaseId: 1 },
+    { ...run(job('a')), workflowDatabaseId: 2 }), /workflow/i);
+  assert.throws(() => compare({ ...run(job('a')), url: 'https://github.com/o/r/actions/runs/9' },
+    { ...run(job('a')), url: 'https://github.com/o/x/actions/runs/8' }), /repositor/i);
+});
+
+test('timestamps use UTC, unsupported and inverted intervals have no duration', () => {
+  const j = { ...job('a'), startedAt: '2026-09-12T21:03:53Z', completedAt: '2026-09-12T21:04:00Z' };
+  assert.equal(parseRun(run(j)).jobs[0].seconds, 7);
+  assert.equal(parseRun(run({ ...j, startedAt: j.completedAt, completedAt: j.startedAt })).jobs[0].seconds, null);
+  assert.equal(parseRun(run(job('a'))).jobs[0].seconds, null);
+});
+
+test('names cannot create HTML, links, mentions or Markdown tables in exported text', () => {
+  const name = '@random | <b>click</b> `[](' + 'https://example.org)' + '\n# section';
+  const out = markdown(compare(run(job(name)), run(fail(name, name))));
+  assert.doesNotMatch(out, /<b>|@random|\n# section/);
+  assert.match(out, /click/);
+});
