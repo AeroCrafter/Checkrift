@@ -20,4 +20,6 @@ Keep changes focused. Add a regression test for changes to matching rules. State
 
 The browser and CLI share `docs/checkrift.js`. The release HTML is generated from `docs/` and stays out of Git. The examples are synthetic. The initial implementation, examples, tests and documentation were built with Codex assistance.
 
+To refresh the link preview, open `scripts/share.html` in a browser at 1200 × 630 CSS pixels and device scale 1. Capture the viewport as `docs/preview.png`. The card reads the same synthetic packaging example as the app. Use `#zh` to view it in Chinese.
+
 [MIT license](LICENSE)

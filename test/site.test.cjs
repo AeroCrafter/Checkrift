@@ -40,6 +40,14 @@ test('the browser uses local assets and disallows application network requests',
 test('the demo has canonical share metadata and a self-contained tab icon', () => {
   const doc = source('index.html');
   assert.match(doc, /<meta property="og:url" content="https:\/\/aerocrafter.github.io\/Checkrift\/">/);
-  assert.match(doc, /<meta property="og:image" content="https:\/\/raw.githubusercontent.com\/AeroCrafter\/Checkrift\/main\/media\/checkrift.png">/);
+  assert.match(doc, /<meta property="og:image" content="https:\/\/aerocrafter.github.io\/Checkrift\/preview.png">/);
+  assert.match(doc, /<meta name="twitter:card" content="summary_large_image">/);
+  const image = fs.readFileSync(path.resolve(__dirname, '../docs/preview.png'));
+  assert.equal(image.toString('ascii', 1, 4), 'PNG');
+  for (const [n, dim] of ['width','height'].entries()) {
+    const actual = image.readUInt32BE(16 + 4 * n);
+    assert.equal(actual, n === 0 ? 1200 : 630);
+    assert.ok(doc.includes('<meta property="og:image:' + dim + '" content="' + actual + '">'));
+  }
   assert.match(doc, /<link rel="icon" href="data:image\/svg\+xml,/);
 });
