@@ -56,3 +56,14 @@ test('displayed names cannot inject terminal control sequences', () => {
   assert.equal(r.status, 0);
   assert.ok(!r.stdout.includes('\u001b'));
 });
+
+test('demo audits a complete matrix without files or a GitHub account', () => {
+  const result = run(['--demo', '--step', 'Run tests', '--json']);
+  assert.equal(result.status, 0, result.stderr);
+  const out = JSON.parse(result.stdout);
+  assert.equal(out.counts.repeated, 13);
+  assert.equal(out.step.counts.success, 14);
+  assert.equal(out.step.counts.missing, 3);
+  assert.equal(run(['--demo', baseline]).status, 2);
+  assert.equal(run(['--demo', '--repo', 'o/r']).status, 2);
+});

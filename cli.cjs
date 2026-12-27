@@ -10,6 +10,7 @@ const help = [
   '',
   '  node cli.cjs [BASE.json] CURRENT.json [--step NAME] [--markdown | --json]',
   '  node cli.cjs --repo OWNER/REPO [BASE_ID] CURRENT_ID [same options]',
+  '  node cli.cjs --demo [same options]   (offline packaging example)',
   '',
   'Use - to read one export from standard input. With --repo, only numeric run IDs',
   'are accepted and your existing gh CLI reads job metadata. No logs are fetched.',
@@ -17,7 +18,7 @@ const help = [
 ].join('\n');
 
 function options(argv) {
-  const opts = { files: [], mode: null, repo: null, step: null };
+  const opts = { files: [], mode: null, repo: null, step: null, demo: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--step' || arg === '--repo') {
@@ -25,6 +26,8 @@ function options(argv) {
       const value = argv[++i];
       if (!value || value.startsWith('--') || opts[key]) throw new Error('Expected one value for ' + arg);
       opts[key] = value;
+    } else if (arg === '--demo') {
+      opts.demo = true;
     } else if (arg === '--json' || arg === '--markdown') {
       if (opts.mode) throw new Error('Select one output format.');
       opts.mode = arg.slice(2);
@@ -33,6 +36,10 @@ function options(argv) {
     } else {
       opts.files.push(arg);
     }
+  }
+  if (opts.demo) {
+    if (opts.files.length || opts.repo) throw new Error('Use --demo without files or --repo.');
+    return opts;
   }
   if (!opts.files.length || opts.files.length > 2 || opts.files.every(f => f === '-') && opts.files.length > 1) {
     throw new Error(help);
@@ -100,8 +107,14 @@ try {
     console.log(help);
   } else {
     const opts = options(args);
-    const sources = opts.files.map(v => input(v, opts.repo));
-    const r = compare(sources.length === 2 ? sources[0] : null, sources.at(-1));
+    let r;
+    if (opts.demo) {
+      const { packaging } = require('./docs/examples.js');
+      r = compare(packaging.base, packaging.current);
+    } else {
+      const sources = opts.files.map(v => input(v, opts.repo));
+      r = compare(sources.length === 2 ? sources[0] : null, sources.at(-1));
+    }
     if (opts.mode === 'json') {
       if (opts.step) r.step = { name: opts.step, counts: audit(r,opts.step) };
       process.stdout.write(JSON.stringify(r,null,2) + '\n');
