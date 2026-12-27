@@ -153,3 +153,49 @@ test('distinguishes reruns when only the attempt changes', () => {
   assert.equal(diff.sameRun, false);
   assert.match(markdown(diff), /#3 · attempt 1 → #3 · attempt 2/);
 });
+
+test('two exports of the same attempt cannot establish repetition or a recovery', () => {
+  const a = {databaseId: 123, attempt: 2, jobs: [fail('a'), fail('b')]};
+  const b = {...a, jobs: [fail('a'), job('b')]};
+  const r = compare(a, b);
+  assert.equal(r.failed, 1);
+  assert.equal(r.counts.repeated, 0);
+  assert.equal(r.counts.recovered, 0);
+  assert.equal(r.rows[0].change, 'unverified');
+  assert.doesNotMatch(markdown(r), /repeated failure patterns/);
+  assert.equal(compare(a, {...b, attempt: 3}).counts.repeated, 1);
+});
+
+test('an audit lists the exact current rows and handles ambiguous and timed-out steps', () => {
+  const { auditRows } = require('../docs/checkrift.js');
+  const r = compare(run(job('removed')), run(
+    job('one', 'success', step('Test')), job('two'), job('two', 'skipped'),
+    job('three', 'failure', step('Test', 'timed_out')), job('four', 'success', step('Test'), step('Test')),
+    job('five', 'success', step('test')), job('six', 'failure', step('Test', 'skipped'))
+  ));
+  const rows = auditRows(r, 'Test');
+  assert.deepEqual(rows.missing, [1, 2, 5]);
+  assert.deepEqual(rows.ambiguous, [4]);
+  assert.deepEqual(rows.failure, [3]);
+  assert.deepEqual(rows.skipped, [6]);
+  assert.deepEqual(rows.success, [0]);
+  assert.deepEqual(Object.values(rows).flat().sort(), [0,1,2,3,4,5,6]);
+  for (const [state, indices] of Object.entries(rows)) {
+    assert.equal(indices.length, audit(r,'Test')[state]);
+  }
+});
+
+test('Markdown identifies skipped and missing jobs without unbounded output or mentions', () => {
+  const jobs = Array.from({length: 30}, (_, i) => job('@lane-' + i));
+  const r = compare(null, run(...jobs, job('linux', 'success', step('Test', 'skipped'))));
+  const out = markdown(r, 'Test');
+  assert.match(out, /missing.*lane-0/);
+  assert.match(out, /skipped.*linux/);
+  assert.doesNotMatch(out, /@lane|lane-29/);
+  assert.match(out, /more/);
+});
+
+test('zero dates from unstarted gh jobs do not report a fake duration', () => {
+  const j = { ...job('setup', 'skipped'), startedAt: '0001-01-01T00:00:00Z', completedAt: '0001-01-01T00:00:00Z' };
+  assert.equal(parseRun(run(j)).jobs[0].seconds, null);
+});

@@ -3,7 +3,7 @@
 
 const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
-const { compare, audit, markdown, clean } = require('./docs/checkrift.js');
+const { compare, audit, auditRows, markdown, clean } = require('./docs/checkrift.js');
 
 const help = [
   'Checkrift · compare GitHub Actions runs',
@@ -81,7 +81,7 @@ function input(value, repo) {
 function text(r, step) {
   const c = r.counts;
   const lines = ['Checkrift  ' + r.failed + '/' + r.after.jobs.length + ' jobs failed'];
-  if (r.before) {
+  if (r.before && !r.sameRun) {
     lines.push(c.new + ' new · ' + c.changed + ' changed · ' + c.repeated + ' repeated · ' + c.recovered + ' recovered');
   }
   if (r.sameRun) lines.push('Warning: same run and attempt.');
@@ -116,7 +116,7 @@ try {
       r = compare(sources.length === 2 ? sources[0] : null, sources.at(-1));
     }
     if (opts.mode === 'json') {
-      if (opts.step) r.step = { name: opts.step, counts: audit(r,opts.step) };
+      if (opts.step) r.step = { name: opts.step, counts: audit(r,opts.step), indices: auditRows(r,opts.step) };
       process.stdout.write(JSON.stringify(r,null,2) + '\n');
     } else {
       process.stdout.write(opts.mode === 'markdown' ? markdown(r,opts.step) : text(r,opts.step));

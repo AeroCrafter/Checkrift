@@ -67,3 +67,15 @@ test('demo audits a complete matrix without files or a GitHub account', () => {
   assert.equal(run(['--demo', baseline]).status, 2);
   assert.equal(run(['--demo', '--repo', 'o/r']).status, 2);
 });
+
+test('step JSON points at current rows by outcome and identical attempts are unverified', () => {
+  const content = JSON.stringify({ ...JSON.parse(report('Build')), databaseId: 77, attempt: 3 });
+  const current = path.join(dir, 'current.json');
+  fs.writeFileSync(current, content);
+  const result = run([current, '-', '--step', 'Build', '--json'], content);
+  assert.equal(result.status, 0, result.stderr);
+  const { rows, step } = JSON.parse(result.stdout);
+  assert.deepEqual(step.indices.failure, [0]);
+  assert.equal(rows[0].change, 'unverified');
+  assert.doesNotMatch(run([current, '-'], content).stdout, /repeated/);
+});

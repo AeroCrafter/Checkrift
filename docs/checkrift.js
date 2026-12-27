@@ -54,7 +54,8 @@
   function elapsed(obj) {
     const start = Date.parse(obj.startedAt ?? obj.started_at);
     const end = Date.parse(obj.completedAt ?? obj.completed_at);
-    if (!Number.isFinite(start) || !Number.isFinite(end) || start > end) return null;
+    // gh can emit the Go zero date for a job or step that never started.
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start > end) return null;
     return (end - start) / 1000;
   }
 
@@ -159,11 +160,12 @@
     const counts = Object.fromEntries(['new','repeated','changed','recovered','added','removed',
       'incomplete','pending','added-failure','unverified','ambiguous','passed'].map(k => [k,0]));
     const grouped = new Map();
+    const sameRun = !!before?.id && before.id === after.id && before.attempt === after.attempt;
     let failures = 0;
     function append(a, b, ambiguous) {
       const runnerChanged = Boolean(a?.labels.length && b?.labels.length &&
         JSON.stringify(a.labels) !== JSON.stringify(b.labels));
-      const change = classify(a,b,!!before,ambiguous,runnerChanged);
+      const change = sameRun && !ambiguous ? 'unverified' : classify(a,b,!!before,ambiguous,runnerChanged);
       counts[change]++;
       const index = rows.length;
       rows.push({ name: (b ?? a).name, before: a, after: b, change, runnerChanged });
@@ -182,7 +184,6 @@
       if (!current.has(job.name)) append(job, null, false);
     }
     const groups = [...grouped.values()].sort((a,b) => b.indices.length - a.indices.length);
-    const sameRun = !!before?.id && before.id === after.id && before.attempt === after.attempt;
     return { before, after, counts, rows, groups, failed: failures, sameRun };
   }
 
@@ -193,15 +194,20 @@
     return steps[0].state;
   }
 
-  function audit(report, name) {
-    const counts = { success:0, failure:0, skipped:0, cancelled:0, pending:0,
-      missing:0, ambiguous:0, other:0 };
-    for (const job of report.after.jobs) {
-      const state = stepState(job, name);
+  function auditRows(report, name) {
+    const buckets = { success:[], failure:[], skipped:[], cancelled:[], pending:[],
+      missing:[], ambiguous:[], other:[] };
+    report.rows.forEach((row, i) => {
+      if (!row.after) return;
+      const state = stepState(row.after, name);
       const category = failed(state) ? 'failure' : state;
-      counts[Object.hasOwn(counts, category) ? category : 'other']++;
-    }
-    return counts;
+      buckets[Object.hasOwn(buckets, category) ? category : 'other'].push(i);
+    });
+    return buckets;
+  }
+
+  function audit(report, name) {
+    return Object.fromEntries(Object.entries(auditRows(report, name)).map(([k, indices]) => [k, indices.length]));
   }
 
   function clean(value) {
@@ -222,7 +228,7 @@
       (r.before ? runName(r.before) + ' → ' : '') + runName(r.after) +
       ' · ' + r.failed + ' of ' + r.after.jobs.length + ' jobs failed.', ''];
     if (r.sameRun) lines.push('Both inputs refer to the same run and attempt.', '');
-    if (r.before) lines.push(c.new + ' newly failing, ' + c.changed + ' changed failure steps, ' +
+    if (r.before && !r.sameRun) lines.push(c.new + ' newly failing, ' + c.changed + ' changed failure steps, ' +
       c.repeated + ' repeated failure patterns, ' + c.recovered + ' recovered.', '');
     if (c.ambiguous) lines.push(c.ambiguous + ' jobs have ambiguous names and were not paired.', '');
     if (r.groups.length) {
@@ -235,8 +241,15 @@
       lines.push('');
     }
     if (focus) {
-      const items = Object.entries(audit(r,focus)).filter(([,n]) => n);
-      lines.push('Step ' + quote(focus) + ': ' + items.map(([k,n]) => n + ' ' + k).join(', ') + '.', '');
+      const items = Object.entries(auditRows(r,focus)).filter(([,ids]) => ids.length);
+      lines.push('Step ' + quote(focus) + ': ' + items.map(([k,ids]) => ids.length + ' ' + k).join(', ') + '.', '');
+      for (const [category,ids] of items) {
+        if (category === 'success') continue;
+        const names = ids.slice(0, 8).map(i => quote(r.rows[i].name));
+        if (ids.length > 8) names.push('and ' + (ids.length - 8) + ' more');
+        lines.push('- ' + category + ' · ' + names.join(', '));
+      }
+      if (lines.at(-1)) lines.push('');
     }
     const changes = r.rows.filter(x => x.change !== 'passed' || x.runnerChanged);
     if (changes.length) {
@@ -253,5 +266,5 @@
     lines.push('Compared job and step metadata only. Matching step names do not establish a common cause.');
     return lines.join('\n') + '\n';
   }
-  return { parseRun, compare, audit, stepState, markdown, failed, clean };
+  return { parseRun, compare, auditRows, audit, stepState, markdown, failed, clean };
 });
