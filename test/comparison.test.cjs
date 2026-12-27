@@ -129,3 +129,27 @@ test('names cannot create HTML, links, mentions or Markdown tables in exported t
   assert.doesNotMatch(out, /<b>|@random|\n# section/);
   assert.match(out, /click/);
 });
+
+test('treats unknown conclusion strings as unknown, including terminal controls', () => {
+  for (const state of ['new', 'missing', 'passed', 'success\x1b[2J', 'toString']) {
+    const r = compare(null, run(job('j', state, step('Test', state))));
+    assert.equal(r.after.jobs[0].state, 'unknown');
+    assert.equal(audit(r, 'Test').other, 1);
+  }
+});
+
+test('validates page-level metadata and requires scalar run IDs', () => {
+  assert.throws(() => parseRun({ databaseId: [99], jobs: [job('a')] }), /ID/i);
+  assert.throws(() => parseRun([{ databaseId: 42, jobs: [job('a')] },
+    { databaseId: 43, jobs: [job('b')] }]), /mixes/i);
+  assert.throws(() => parseRun([{ databaseId: 42, attempt: 1, jobs: [job('a')] },
+    { databaseId: 42, attempt: 2, jobs: [job('b')] }]), /mixes/i);
+});
+
+test('distinguishes reruns when only the attempt changes', () => {
+  const data = { databaseId: 42, attempt: 1, number: 3, jobs: [fail('mac')] };
+  assert.equal(compare(data, data).sameRun, true);
+  const diff = compare(data, { ...data, attempt: 2 });
+  assert.equal(diff.sameRun, false);
+  assert.match(markdown(diff), /#3 · attempt 1 → #3 · attempt 2/);
+});

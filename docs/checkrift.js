@@ -19,6 +19,7 @@
   };
   const idOf = x => {
     if (x == null) return null;
+    if (typeof x !== 'number' && typeof x !== 'string') throw new Error('Expected a numeric GitHub ID.');
     if (typeof x === 'number' && !Number.isSafeInteger(x)) throw new Error('Unsafe numeric ID.');
     if (!/^\d+$/.test(String(x))) throw new Error('Expected a numeric GitHub ID.');
     return String(x);
@@ -38,10 +39,13 @@
     return obj.name;
   }
 
+  const conclusions = new Set(['success', 'failure', 'timed_out', 'neutral', 'skipped',
+    'cancelled', 'action_required', 'stale']);
   function stateOf(obj) {
     if (obj.conclusion) {
       if (typeof obj.conclusion !== 'string') throw new Error('Invalid conclusion.');
-      return obj.conclusion.toLowerCase();
+      const value = obj.conclusion.toLowerCase();
+      return conclusions.has(value) ? value : 'unknown';
     }
     return ['queued', 'waiting', 'pending', 'requested', 'in_progress'].includes(obj.status)
       ? 'pending' : 'unknown';
@@ -79,7 +83,9 @@
       if (id != null) runs.add(idOf(id));
       if (attempt != null) attempts.add(idOf(attempt));
     }
-    track(runURL, first.databaseId, first.attempt);
+    for (const page of pages) {
+      track(parseURL(page.url ?? page.html_url), page.databaseId, page.attempt);
+    }
     let stepCount = 0;
     const jobs = raw.map(j => {
       const name = nameOf(j, 'job');
@@ -207,7 +213,8 @@
   }
   function markdown(r, focus) {
     const runName = x => {
-      const name = x.number ? '#' + x.number : (x.id ? 'Run ' + x.id : 'Run');
+      const name = (x.number ? '#' + x.number : (x.id ? 'Run ' + x.id : 'Run')) +
+        (x.attempt ? ' · attempt ' + x.attempt : '');
       return x.url ? '[' + name + '](' + x.url + ')' : name;
     };
     const c = r.counts;
