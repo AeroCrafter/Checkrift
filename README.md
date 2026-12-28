@@ -1,12 +1,14 @@
 # Checkrift
 
-**Which GitHub Actions failures are new? Did the tests run?**
+**13 jobs failed. How many failed at `Run tests`?**
+
+Checkrift compares two GitHub Actions runs by job and step. Find new CI failures, see what failed on both runs and check which jobs actually ran a step. Use it in a browser or from the command line.
 
 [Try the interactive demo](https://aerocrafter.github.io/Checkrift/) · [Download the offline HTML](https://github.com/AeroCrafter/Checkrift/releases/latest/download/checkrift.html) · [简体中文](README.zh-CN.md)
 
-Thirteen matrix jobs turn red. Before digging through thirteen logs, check where those jobs stopped and whether the same steps failed on the baseline.
-
 [Open the packaging example](https://aerocrafter.github.io/Checkrift/#packaging). All 13 failures first appear at `Create tarball` on both runs. Select `Run tests` to see **14 passes, 3 jobs without that step, and zero failed test steps**. Click **Absent 3** to find the three jobs, then **Create tarball** to inspect the failing builds.
+
+[Read the sample report](examples/packaging.md) · [Plain-text CLI guide](docs/llms.txt) · [GitHub Actions 失败对比演示](https://aerocrafter.github.io/Checkrift/#packaging-zh)
 
 [![Checkrift compares two workflow runs, highlights a new failure and shows which jobs ran tests](media/checkrift.png)](https://aerocrafter.github.io/Checkrift/)
 

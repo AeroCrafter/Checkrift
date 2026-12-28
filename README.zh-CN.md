@@ -1,10 +1,14 @@
 # Checkrift
 
-**这次 GitHub Actions 新增了哪些失败？测试真的运行了吗？**
+**13 个任务标红，有几个失败在 `Run tests` 这一步？**
+
+Checkrift 对比两次 GitHub Actions 运行，帮你查出哪些失败是新增的、哪些上次就有，以及哪些任务根本没有这一步。浏览器和命令行都能离线用。
 
 [中文演示](https://aerocrafter.github.io/Checkrift/#zh) · [下载离线单文件](https://github.com/AeroCrafter/Checkrift/releases/latest/download/checkrift.html) · [English](README.md)
 
 打开[打包失败示例](https://aerocrafter.github.io/Checkrift/#packaging-zh)。构建矩阵里有 13 个任务标红。查看 `Run tests`，能看到 **14 个通过、3 个任务缺少这一步、0 个失败**。点「缺少步骤」就能找出这 3 个任务。再点 `Create tarball`，就能看到两次运行都在打包时失败的 13 个任务。
+
+[查看示例报告](examples/packaging.md) · [命令行速查（英文纯文本）](docs/llms.txt)
 
 [![Checkrift 筛选出缺少测试步骤的三个任务](media/checkrift-zh.png)](https://aerocrafter.github.io/Checkrift/#packaging-zh)
 

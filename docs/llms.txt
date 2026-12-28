@@ -1,0 +1,36 @@
+# Checkrift
+
+> Compare GitHub Actions workflow runs by job and step. Find new and repeated CI failures, changed failure steps and missing steps. MIT. GitHub Actions 失败对比与测试步骤排查。
+
+## Try a synthetic matrix
+
+- [Interactive example](https://aerocrafter.github.io/Checkrift/#packaging)
+- [中文演示](https://aerocrafter.github.io/Checkrift/#packaging-zh)
+- [Full sample report](https://github.com/AeroCrafter/Checkrift/blob/main/examples/packaging.md)
+
+13 of 17 jobs failed on the current run. All 13 first failed at `Create tarball` on both runs.
+14 jobs passed `Run tests`. Three jobs had no such step (Metadata, Formatting, Deploy).
+No job reported a failure at that step.
+
+## CLI
+
+From a checkout with Node.js 20 or later, no npm packages required:
+
+    node cli.cjs --demo --step "Run tests" --markdown
+    node cli.cjs base.json current.json --step "Run tests" --json
+
+Inputs are local job exports for two runs of one workflow. See the README for GitHub CLI export commands.
+In JSON, step.counts distinguishes missing from skipped. step.indices.missing contains zero-based indices into rows.
+The JSON report includes normalized inputs. Review reports before sharing.
+
+## Interpretation
+
+Job names must match exactly. Duplicate names can make matches ambiguous.
+A step outcome does not establish individual test coverage. Similar failures can have different causes.
+The comparison uses job metadata. It does not read raw logs.
+
+## Documentation
+
+- [Repository and export commands](https://github.com/AeroCrafter/Checkrift#try-it-with-your-workflow)
+- [中文使用说明](https://github.com/AeroCrafter/Checkrift/blob/main/README.zh-CN.md)
+- [Offline HTML](https://github.com/AeroCrafter/Checkrift/releases/latest/download/checkrift.html)
